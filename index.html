@@ -1,0 +1,439 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>تطبيق روح</title>
+    
+    <!-- React & ReactDOM -->
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    
+    <!-- Babel for JSX -->
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Amiri:ital,wght@0,400;0,700;1,400&family=Cairo:wght@300;400;600;700&display=swap" rel="stylesheet">
+
+    <style>
+        /* إعدادات الثيم والأنيميشن */
+        body {
+            background-color: #0A0F2C;
+            font-family: 'Cairo', sans-serif;
+            overflow: hidden; /* لمنع السكرول في الخلفية */
+        }
+        
+        .font-quran { font-family: 'Amiri', serif; }
+        .font-ui { font-family: 'Cairo', sans-serif; }
+        
+        .scrollbar-hide::-webkit-scrollbar {
+            display: none;
+        }
+        .scrollbar-hide {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .animate-fade-in {
+            animation: fadeIn 0.5s ease-out forwards;
+        }
+
+        /* Glassmorphism Classes */
+        .glass-card {
+            background: rgba(18, 24, 51, 0.8);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+        }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, useRef } = React;
+
+        // --- ICONS (SVG Components embedded for single-file portability) ---
+        const Icon = ({ path, size = 24, className = "" }) => (
+            <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+                {path}
+            </svg>
+        );
+
+        const Icons = {
+            BookOpen: (p) => <Icon {...p} path={<><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></>} />,
+            MessageCircle: (p) => <Icon {...p} path={<path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/>} />,
+            Clock: (p) => <Icon {...p} path={<><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></>} />,
+            Settings: (p) => <Icon {...p} path={<><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.09a2 2 0 0 1-1-1.74v-.47a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.39a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></>} />,
+            Moon: (p) => <Icon {...p} path={<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>} />,
+            Play: (p) => <Icon {...p} path={<polygon points="5 3 19 12 5 21 5 3"/>} />,
+            Pause: (p) => <Icon {...p} path={<><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></>} />,
+            Send: (p) => <Icon {...p} path={<><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></>} />,
+            MapPin: (p) => <Icon {...p} path={<><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></>} />,
+            Sparkles: (p) => <Icon {...p} path={<path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z"/>} />,
+            Loader2: (p) => <Icon {...p} className={`animate-spin ${p.className || ''}`} path={<path d="M21 12a9 9 0 1 1-6.219-8.56"/>} />
+        };
+
+        // --- CONSTANTS ---
+        const THEME = {
+            bg: "bg-[#0A0F2C]",
+            card: "glass-card",
+            textMain: "text-white",
+            gold: "text-[#C9A227]",
+            goldBg: "bg-[#C9A227]",
+            borderGold: "border-[#C9A227]",
+        };
+
+        // --- SERVICES ---
+        const API_SERVICES = {
+            fetchRandomVerse: async () => {
+                try {
+                    // Random verse 1-6236
+                    const randomNum = Math.floor(Math.random() * 6236) + 1;
+                    const response = await fetch(`https://api.alquran.cloud/v1/ayah/${randomNum}/editions/quran-uthmani,en.sahih,ar.alafasy`);
+                    const data = await response.json();
+                    return {
+                        arabic: data.data[0].text,
+                        english: data.data[1].text,
+                        audio: data.data[2].audio,
+                        surah: data.data[0].surah.name,
+                        numberInSurah: data.data[0].numberInSurah
+                    };
+                } catch (e) {
+                    console.error("Error", e);
+                    return null;
+                }
+            },
+            fetchPrayerTimes: async (lat, long) => {
+                try {
+                    const date = new Date();
+                    const response = await fetch(`https://api.aladhan.com/v1/timings/${date.getDate()}-${date.getMonth() + 1}-${date.getFullYear()}?latitude=${lat}&longitude=${long}&method=5`);
+                    const data = await response.json();
+                    return data.data.timings;
+                } catch (e) {
+                    return null;
+                }
+            },
+            generateWisdom: () => {
+                const wisdoms = [
+                    "حين تضيق بك الأرض، تذكر أن السماء تتسع لدعائك.",
+                    "لا يحمل الله نفساً إلا وسعها.. همومك اليوم هي قوة لغدك.",
+                    "الهدوء ليس في غياب الضجيج، بل في حضور الله في قلبك.",
+                    "دقيقة واحدة من التفكر قد تعادل قيام ليلة.",
+                    "أصلح ما بينك وبين الله، يصلح الله ما بينك وبين الناس."
+                ];
+                return wisdoms[Math.floor(Math.random() * wisdoms.length)];
+            },
+            generateChatResponse: async (message) => {
+                await new Promise(r => setTimeout(r, 1500));
+                const responses = [
+                    "هون على نفسك. الله يعلم ما في قلبك قبل أن تنطق به.",
+                    "جرب أن تقرأ سورة الشرح، فإنها تفتح مغاليق الصدور.",
+                    "هل جربت الوضوء الآن؟ الماء يطفئ نار الغضب والقلق.",
+                    "تذكر أن هذا الوقت سيمضي، وما عند الله خير وأبقى.",
+                    "أنا هنا لأسمعك، ولكن الله هو من يملك الحل. اقترب منه أكثر."
+                ];
+                return responses[Math.floor(Math.random() * responses.length)];
+            }
+        };
+
+        // --- COMPONENTS ---
+
+        const Header = () => (
+            <div className="flex justify-between items-center p-6 pt-8">
+                <div>
+                    <h1 className="font-ui text-3xl font-bold text-white tracking-wider">روح</h1>
+                    <p className="font-ui text-gray-400 text-xs">رفيقك الروحي</p>
+                </div>
+                <div className="w-10 h-10 rounded-full bg-white/10 flex items-center justify-center border border-white/20">
+                    <Icons.Moon size={20} className={THEME.gold} />
+                </div>
+            </div>
+        );
+
+        const Navigation = ({ activeTab, setActiveTab }) => {
+            const tabs = [
+                { id: 'home', icon: Icons.BookOpen, label: 'الورد' },
+                { id: 'prayer', icon: Icons.Clock, label: 'الصلاة' },
+                { id: 'chat', icon: Icons.MessageCircle, label: 'المرشد' },
+                { id: 'settings', icon: Icons.Settings, label: 'إعدادات' },
+            ];
+
+            return (
+                <div className="fixed bottom-0 w-full max-w-md bg-[#0A0F2C]/95 backdrop-blur-xl border-t border-white/10 pb-6 pt-4 px-6 flex justify-between items-center z-50">
+                    {tabs.map((tab) => {
+                        const Icon = tab.icon;
+                        const isActive = activeTab === tab.id;
+                        return (
+                            <button
+                                key={tab.id}
+                                onClick={() => setActiveTab(tab.id)}
+                                className={`flex flex-col items-center transition-all duration-300 ${isActive ? '-translate-y-2' : ''}`}
+                            >
+                                <div className={`p-3 rounded-2xl transition-all duration-300 ${isActive ? `${THEME.goldBg} shadow-[0_0_15px_rgba(201,162,39,0.5)]` : 'bg-transparent'}`}>
+                                    <Icon size={24} className={isActive ? 'text-[#0A0F2C]' : 'text-gray-400'} />
+                                </div>
+                                {isActive && <span className={`font-ui text-[10px] ${THEME.gold} mt-1`}>{tab.label}</span>}
+                            </button>
+                        );
+                    })}
+                </div>
+            );
+        };
+
+        const HomeScreen = () => {
+            const [verse, setVerse] = useState(null);
+            const [wisdom, setWisdom] = useState("");
+            const [loading, setLoading] = useState(true);
+            const [isPlaying, setIsPlaying] = useState(false);
+            const audioRef = useRef(null);
+
+            useEffect(() => {
+                loadContent();
+            }, []);
+
+            const loadContent = async () => {
+                setLoading(true);
+                const v = await API_SERVICES.fetchRandomVerse();
+                if (v) setVerse(v);
+                setWisdom(API_SERVICES.generateWisdom());
+                setLoading(false);
+            };
+
+            const toggleAudio = () => {
+                if (!audioRef.current) return;
+                if (isPlaying) {
+                    audioRef.current.pause();
+                } else {
+                    audioRef.current.play();
+                }
+                setIsPlaying(!isPlaying);
+            };
+
+            if (loading) return <div className="flex h-96 items-center justify-center"><Icons.Loader2 className={`animate-spin ${THEME.gold}`} size={40} /></div>;
+
+            return (
+                <div className="space-y-6 pb-24 animate-fade-in">
+                    {/* Wisdom */}
+                    <div className={`${THEME.card} p-6 rounded-3xl mx-4 relative overflow-hidden group`}>
+                        <div className="absolute top-0 right-0 w-32 h-32 bg-[#C9A227]/10 rounded-full blur-2xl -mr-16 -mt-16"></div>
+                        <div className="flex items-center gap-2 mb-3">
+                            <Icons.Sparkles size={16} className={THEME.gold} />
+                            <span className={`font-ui ${THEME.gold} text-sm font-bold uppercase tracking-widest`}>حكمة اليوم</span>
+                        </div>
+                        <p className="font-ui text-white text-lg leading-relaxed font-light">"{wisdom}"</p>
+                    </div>
+
+                    {/* Quran Card */}
+                    <div className="mx-4">
+                        <div className={`${THEME.card} rounded-[2rem] overflow-hidden border border-[#C9A227]/30 shadow-[0_0_30px_rgba(0,0,0,0.3)]`}>
+                            <div className="bg-[#0A0F2C]/50 p-4 flex justify-between items-center border-b border-white/5">
+                                <span className="font-ui text-white/80 text-sm">سورة {verse?.surah}</span>
+                                <span className={`font-ui ${THEME.gold} text-xs bg-[#C9A227]/10 px-3 py-1 rounded-full border border-[#C9A227]/20`}>
+                                    آية {verse?.numberInSurah}
+                                </span>
+                            </div>
+                            
+                            <div className="p-8 text-center space-y-6">
+                                <h2 className="font-quran text-3xl md:text-4xl leading-[2.2] text-white">{verse?.arabic}</h2>
+                                <p className="font-ui text-gray-400 text-sm font-light italic dir-ltr">{verse?.english}</p>
+                            </div>
+
+                            <div className="px-6 pb-6">
+                                <button 
+                                    onClick={toggleAudio}
+                                    className={`w-full py-4 rounded-xl flex items-center justify-center gap-3 transition-all ${isPlaying ? 'bg-[#C9A227] text-[#0A0F2C]' : 'bg-white/5 text-white hover:bg-white/10'}`}
+                                >
+                                    {isPlaying ? <Icons.Pause size={20} /> : <Icons.Play size={20} />}
+                                    <span className="font-ui">{isPlaying ? 'إيقاف التلاوة' : 'استماع للآية'}</span>
+                                </button>
+                                <audio ref={audioRef} src={verse?.audio} onEnded={() => setIsPlaying(false)} />
+                            </div>
+                        </div>
+                    </div>
+
+                    {/* Tafsir (Mock) */}
+                    <div className="mx-4">
+                        <div className={`${THEME.card} p-6 rounded-3xl border-r-4 ${THEME.borderGold}`}>
+                            <h3 className="font-ui text-white mb-2 font-bold flex items-center gap-2">
+                                <div className="w-2 h-2 rounded-full bg-[#C9A227]"></div>
+                                تدبر (مختصر)
+                            </h3>
+                            <p className="font-ui text-gray-300 text-sm leading-7">
+                                هذه الآية تذكرنا بأن رحمة الله واسعة، وتدعونا للتوكل واليقين بأن الله يرى صبرنا وسيجازينا خيراً.
+                            </p>
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+
+        const PrayerScreen = () => {
+            const [timings, setTimings] = useState(null);
+            
+            useEffect(() => {
+                // Default Cairo for demo
+                API_SERVICES.fetchPrayerTimes(30.0444, 31.2357).then(setTimings);
+            }, []);
+
+            const prayers = [
+                { name: 'الفجر', time: timings?.Fajr, icon: '🌅' },
+                { name: 'الظهر', time: timings?.Dhuhr, icon: '☀️' },
+                { name: 'العصر', time: timings?.Asr, icon: '🌤️' },
+                { name: 'المغرب', time: timings?.Maghrib, icon: '🌇' },
+                { name: 'العشاء', time: timings?.Isha, icon: '🌑' },
+            ];
+
+            return (
+                <div className="px-4 pb-24 space-y-4 animate-fade-in">
+                    <div className={`${THEME.card} p-6 rounded-3xl text-center mb-8`}>
+                        <div className="flex items-center justify-center gap-2 text-[#C9A227] mb-2">
+                            <Icons.MapPin size={16} />
+                            <span className="font-ui text-xs">القاهرة، مصر</span>
+                        </div>
+                        <h2 className="font-ui text-4xl text-white font-bold mb-1">
+                            {new Date().toLocaleTimeString('ar-EG', {hour: '2-digit', minute:'2-digit'})}
+                        </h2>
+                        <p className="font-ui text-gray-400 text-sm">اليوم الموافق</p>
+                    </div>
+
+                    <div className="space-y-3">
+                        {prayers.map((p, i) => (
+                            <div key={i} className="bg-[#121833]/60 backdrop-blur border border-white/5 p-4 rounded-2xl flex justify-between items-center">
+                                <div className="flex items-center gap-4">
+                                    <span className="text-2xl">{p.icon}</span>
+                                    <span className="font-ui text-white font-semibold">{p.name}</span>
+                                </div>
+                                <div className={`font-ui text-[#C9A227] bg-[#C9A227]/10 px-3 py-1 rounded-lg`}>
+                                    {p.time ? p.time.split(' ')[0] : '--:--'}
+                                </div>
+                            </div>
+                        ))}
+                    </div>
+                </div>
+            );
+        };
+
+        const ChatScreen = () => {
+            const [messages, setMessages] = useState([
+                { id: 1, text: "السلام عليكم، أنا رفيقك الروحي. كيف تشعر اليوم؟", sender: 'ai' }
+            ]);
+            const [input, setInput] = useState("");
+            const [isTyping, setIsTyping] = useState(false);
+            const scrollRef = useRef(null);
+
+            const sendMessage = async () => {
+                if (!input.trim()) return;
+                
+                const userMsg = { id: Date.now(), text: input, sender: 'user' };
+                setMessages(prev => [...prev, userMsg]);
+                setInput("");
+                setIsTyping(true);
+                setTimeout(() => scrollRef.current?.scrollIntoView({ behavior: 'smooth' }), 100);
+
+                const responseText = await API_SERVICES.generateChatResponse(input);
+                const aiMsg = { id: Date.now() + 1, text: responseText, sender: 'ai' };
+                
+                setMessages(prev => [...prev, aiMsg]);
+                setIsTyping(false);
+                setTimeout(() => scrollRef.current?.scrollIntoView({ behavior: 'smooth' }), 100);
+            };
+
+            return (
+                <div className="flex flex-col h-[calc(100vh-140px)] animate-fade-in">
+                    <div className="flex-1 overflow-y-auto px-4 space-y-4 py-4 scrollbar-hide">
+                        {messages.map((msg) => (
+                            <div key={msg.id} className={`flex ${msg.sender === 'user' ? 'justify-start' : 'justify-end'}`}>
+                                <div className={`max-w-[80%] p-4 rounded-2xl ${msg.sender === 'user' 
+                                    ? 'bg-[#1A2342] text-white rounded-tr-none' 
+                                    : 'bg-[#C9A227] text-[#0A0F2C] rounded-tl-none font-medium'}`}>
+                                    <p className="font-ui text-sm leading-relaxed">{msg.text}</p>
+                                </div>
+                            </div>
+                        ))}
+                        {isTyping && (
+                            <div className="flex justify-end">
+                                <div className="bg-[#C9A227]/50 p-3 rounded-2xl rounded-tl-none">
+                                    <Icons.Loader2 className="animate-spin text-[#0A0F2C]" size={16} />
+                                </div>
+                            </div>
+                        )}
+                        <div ref={scrollRef} />
+                    </div>
+
+                    <div className="p-4 mx-4 mb-2">
+                        <div className="bg-[#121833] border border-white/10 rounded-full p-2 flex items-center pl-2 pr-4 shadow-lg">
+                            <input
+                                type="text"
+                                value={input}
+                                onChange={(e) => setInput(e.target.value)}
+                                onKeyPress={(e) => e.key === 'Enter' && sendMessage()}
+                                placeholder="اكتب ما يخطر ببالك..."
+                                className="flex-1 bg-transparent border-none outline-none text-white font-ui placeholder-gray-500 text-sm"
+                            />
+                            <button 
+                                onClick={sendMessage}
+                                className="w-10 h-10 bg-[#C9A227] rounded-full flex items-center justify-center text-[#0A0F2C] hover:bg-[#b08d21] transition-colors"
+                            >
+                                <Icons.Send size={18} className="rotate-180" />
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+
+        const App = () => {
+            const [activeTab, setActiveTab] = useState('home');
+
+            // SVG Pattern
+            const BackgroundPattern = () => (
+                <div className="fixed inset-0 opacity-[0.03] pointer-events-none z-0">
+                    <svg width="100%" height="100%">
+                        <pattern id="pattern-islamic" x="0" y="0" width="40" height="40" patternUnits="userSpaceOnUse">
+                            <path d="M20 0L40 20L20 40L0 20Z" fill="white" />
+                            <circle cx="20" cy="20" r="5" fill="white" />
+                        </pattern>
+                        <rect x="0" y="0" width="100%" height="100%" fill="url(#pattern-islamic)" />
+                    </svg>
+                </div>
+            );
+
+            return (
+                <div className="min-h-screen relative overflow-hidden dir-rtl">
+                    <BackgroundPattern />
+                    
+                    <div className="relative z-10 max-w-md mx-auto h-screen flex flex-col shadow-2xl bg-[#0A0F2C]">
+                        <Header />
+                        
+                        <main className="flex-1 overflow-y-auto scrollbar-hide">
+                            {activeTab === 'home' && <HomeScreen />}
+                            {activeTab === 'prayer' && <PrayerScreen />}
+                            {activeTab === 'chat' && <ChatScreen />}
+                            {activeTab === 'settings' && (
+                                <div className="p-6 text-center animate-fade-in">
+                                    <Icons.Settings size={48} className={`mx-auto mb-4 ${THEME.gold}`} />
+                                    <h2 className="font-ui text-white text-xl">الإعدادات</h2>
+                                    <p className="font-ui text-gray-500 mt-2">قريباً...</p>
+                                </div>
+                            )}
+                        </main>
+
+                        <Navigation activeTab={activeTab} setActiveTab={setActiveTab} />
+                    </div>
+                </div>
+            );
+        };
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
